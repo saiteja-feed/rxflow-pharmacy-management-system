@@ -1,0 +1,605 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RxFlow â€” Pharmacy Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#F6F5F1;
+    --surface:#FFFFFF;
+    --border:#E3E1D8;
+    --ink:#1C2526;
+    --muted:#6B7378;
+    --teal:#0E6B5C; --teal-soft:#E3F1ED;
+    --indigo:#4F5FAD; --indigo-soft:#E9EAF6;
+    --amber:#C97B22; --amber-soft:#FBEEDD;
+    --danger:#C0392B; --danger-soft:#FBEAE7;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(28,37,38,.06), 0 10px 26px -18px rgba(28,37,38,.25);
+  }
+  body[data-role="admin"]{ --accent:var(--teal); --accent-soft:var(--teal-soft); }
+  body[data-role="pharmacist"]{ --accent:var(--indigo); --accent-soft:var(--indigo-soft); }
+  body[data-role="customer"]{ --accent:var(--amber); --accent-soft:var(--amber-soft); }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{font-family:'Space Grotesk', sans-serif; margin:0; letter-spacing:-0.01em;}
+  .mono{font-family:'IBM Plex Mono', monospace;}
+  a{color:inherit;}
+  button{font-family:inherit; cursor:pointer;}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+  @media (prefers-reduced-motion:no-preference){
+    .nav-item, .btn, .tab, .card, .modal-backdrop, .modal{transition:all .15s ease;}
+  }
+
+  /* ===== Topbar ===== */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 26px; background:var(--surface); border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:20;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:34px; height:34px; border-radius:8px; background:var(--ink);
+    color:#fff; display:flex; align-items:center; justify-content:center;
+    font-family:'Space Grotesk'; font-weight:700; font-size:15px;
+  }
+  .brand-name{font-size:18px; font-weight:600;}
+  .brand-sub{font-size:11px; color:var(--muted); margin-top:-2px;}
+
+  .role-tabs{display:flex; gap:4px; background:var(--bg); border:1px solid var(--border); border-radius:999px; padding:3px;}
+  .tab{
+    padding:7px 16px; border-radius:999px; border:none; background:transparent;
+    font-size:13.5px; font-weight:500; color:var(--muted);
+  }
+  .tab.active{background:var(--ink); color:#fff;}
+
+  .session{display:flex; align-items:center; gap:10px; font-size:13px;}
+  .avatar{
+    width:30px; height:30px; border-radius:50%; background:var(--accent-soft); color:var(--accent);
+    display:flex; align-items:center; justify-content:center; font-weight:600; font-size:12px;
+    font-family:'Space Grotesk';
+  }
+  .session-name{font-weight:600; font-size:13px;}
+  .session-role{font-size:11px; color:var(--muted); text-transform:capitalize;}
+
+  /* ===== Shell ===== */
+  .shell{display:flex; min-height:calc(100vh - 63px);}
+  .sidebar{
+    width:228px; flex-shrink:0; background:var(--surface); border-right:1px solid var(--border);
+    padding:18px 12px;
+  }
+  .sidebar-label{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:6px 12px 10px;}
+  .nav-item{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    padding:10px 12px; border-radius:8px; border:none; background:transparent;
+    font-size:14px; color:var(--ink); margin-bottom:2px;
+  }
+  .nav-item .dot{width:6px; height:6px; border-radius:50%; background:var(--border); flex-shrink:0;}
+  .nav-item:hover{background:var(--bg);}
+  .nav-item.active{background:var(--accent-soft); color:var(--accent); font-weight:600;}
+  .nav-item.active .dot{background:var(--accent);}
+
+  .main{flex:1; padding:26px 30px; max-width:1280px;}
+  .module-panel{display:none;}
+  .module-panel.active{display:block;}
+
+  .page-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px;}
+  .page-head h2{font-size:22px;}
+  .page-head p{margin:4px 0 0; color:var(--muted); font-size:13.5px;}
+
+  /* ===== Ticket card (signature element) ===== */
+  .ticket-row{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:22px;}
+  .ticket-card{
+    position:relative; background:var(--surface); border:1px solid var(--border);
+    border-radius:var(--radius); padding:16px 20px; box-shadow:var(--shadow);
+  }
+  .ticket-card::before, .ticket-card::after{
+    content:""; position:absolute; top:50%; transform:translateY(-50%);
+    width:13px; height:13px; border-radius:50%; background:var(--bg); border:1px solid var(--border);
+  }
+  .ticket-card::before{left:-7px;}
+  .ticket-card::after{right:-7px;}
+  .ticket-card .t-label{font-size:11.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em;}
+  .ticket-card .t-value{font-family:'Space Grotesk'; font-size:26px; font-weight:600; margin-top:6px;}
+  .ticket-card .t-foot{font-size:12px; margin-top:6px; color:var(--muted);}
+  .ticket-card .t-foot.alert{color:var(--danger); font-weight:500;}
+
+  /* ===== Cards / tables ===== */
+  .panel{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:20px;}
+  .panel-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; gap:10px; flex-wrap:wrap;}
+  .panel-head h3{font-size:15.5px;}
+
+  table{width:100%; border-collapse:collapse; font-size:13.5px;}
+  thead th{
+    text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--muted); padding:9px 10px; border-bottom:1px solid var(--border); font-weight:600;
+  }
+  tbody td{padding:11px 10px; border-bottom:1px solid var(--border); vertical-align:middle;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--bg);}
+
+  .badge{display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-size:11.5px; font-weight:600;}
+  .badge.teal{background:var(--teal-soft); color:var(--teal);}
+  .badge.amber{background:var(--amber-soft); color:var(--amber);}
+  .badge.danger{background:var(--danger-soft); color:var(--danger);}
+  .badge.indigo{background:var(--indigo-soft); color:var(--indigo);}
+  .badge.grey{background:#EEEDE7; color:var(--muted);}
+
+  .dots{display:inline-flex; gap:3px; vertical-align:middle;}
+  .dots span{width:7px; height:7px; border-radius:50%; background:#E3E1D8; display:inline-block;}
+  .dots span.fill-teal{background:var(--teal);}
+  .dots span.fill-amber{background:var(--amber);}
+  .dots span.fill-danger{background:var(--danger);}
+
+  .btn{padding:8px 15px; border-radius:7px; border:1px solid var(--border); background:var(--surface); font-size:13px; font-weight:500;}
+  .btn:hover{border-color:var(--accent);}
+  .btn.primary{background:var(--ink); color:#fff; border-color:var(--ink);}
+  .btn.primary:hover{opacity:.9;}
+  .btn.accent{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .btn.danger-outline{color:var(--danger); border-color:var(--danger-soft);}
+  .btn.small{padding:5px 11px; font-size:12px;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
+
+  input, select, textarea{
+    font-family:inherit; font-size:13.5px; padding:8px 11px; border:1px solid var(--border);
+    border-radius:7px; background:var(--surface); color:var(--ink); width:100%;
+  }
+  input:focus, select:focus, textarea:focus{border-color:var(--accent);}
+  label{font-size:12.5px; font-weight:600; color:var(--muted); display:block; margin-bottom:5px;}
+  .field{margin-bottom:13px;}
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .search-bar{display:flex; gap:8px; max-width:380px; flex:1;}
+
+  .grid-2{display:grid; grid-template-columns:1.3fr 1fr; gap:18px;}
+  .grid-2col{display:grid; grid-template-columns:1fr 1fr; gap:18px;}
+  @media (max-width:980px){ .grid-2, .grid-2col{grid-template-columns:1fr;} }
+
+  .empty{text-align:center; padding:40px 20px; color:var(--muted);}
+  .empty h4{color:var(--ink); margin-bottom:6px;}
+
+  /* Modal */
+  .modal-backdrop{display:none; position:fixed; inset:0; background:rgba(28,37,38,.45); z-index:50; align-items:center; justify-content:center;}
+  .modal-backdrop.show{display:flex;}
+  .modal{background:var(--surface); border-radius:12px; padding:24px; width:440px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.25); max-height:88vh; overflow-y:auto;}
+  .modal h3{font-size:17px; margin-bottom:4px;}
+  .modal .sub{font-size:12.5px; color:var(--muted); margin-bottom:16px;}
+  .modal-actions{display:flex; justify-content:flex-end; gap:8px; margin-top:8px;}
+
+  .alert-banner{
+    display:flex; align-items:center; gap:10px; background:var(--danger-soft); color:var(--danger);
+    border:1px solid #F0C9C2; padding:10px 14px; border-radius:9px; font-size:13px; font-weight:500; margin-bottom:18px;
+  }
+  .alert-banner.amber{background:var(--amber-soft); color:var(--amber); border-color:#EFD7B3;}
+
+  .availability-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px;}
+  .med-card{position:relative; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow);}
+  .med-card::before, .med-card::after{content:""; position:absolute; top:50%; transform:translateY(-50%); width:12px; height:12px; border-radius:50%; background:var(--bg); border:1px solid var(--border);}
+  .med-card::before{left:-6px;} .med-card::after{right:-6px;}
+  .med-card h4{font-size:14.5px; margin-bottom:2px;}
+  .med-card .cat{font-size:11.5px; color:var(--muted); margin-bottom:10px;}
+  .med-card .price{font-family:'IBM Plex Mono'; font-size:15px; font-weight:500;}
+  .med-card .badge{margin-top:10px;}
+
+  .cart-line{display:grid; grid-template-columns:1fr 60px 70px 30px; gap:8px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:13.5px;}
+  .cart-line input{padding:5px 8px;}
+  .invoice{background:var(--bg); border:1px dashed var(--border); border-radius:9px; padding:16px; font-family:'IBM Plex Mono'; font-size:12.5px;}
+  .invoice .line{display:flex; justify-content:space-between; padding:3px 0;}
+  .invoice .total{border-top:1px dashed var(--border); margin-top:8px; padding-top:8px; font-weight:600; font-size:14px;}
+
+  .upload-box{border:1.5px dashed var(--border); border-radius:10px; padding:28px; text-align:center; color:var(--muted); font-size:13px; background:var(--bg);}
+  .upload-box strong{color:var(--ink); display:block; margin-bottom:4px; font-size:14px;}
+
+  @media (max-width:860px){
+    .shell{flex-direction:column;}
+    .sidebar{width:100%; display:flex; gap:4px; overflow-x:auto; border-right:none; border-bottom:1px solid var(--border); padding:10px 12px;}
+    .sidebar-label{display:none;}
+    .nav-item{flex-shrink:0; white-space:nowrap;}
+    .main{padding:18px;}
+    .topbar{flex-wrap:wrap; gap:10px;}
+  }
+  /* Login screen */
+  #loginScreen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);}
+  .login-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:36px 40px;width:400px;max-width:92vw;box-shadow:var(--shadow);}
+  .login-card h2{font-size:22px;margin-bottom:4px;}
+  .login-card .sub{font-size:13px;color:var(--muted);margin-bottom:22px;}
+  .login-error{color:var(--danger);font-size:13px;margin-bottom:10px;min-height:18px;}
+  #appShell{display:none;}
+</style>
+</head>
+<body data-role="admin">
+
+<!-- Login -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="brand" style="margin-bottom:20px;">
+      <div class="brand-mark">Rx</div>
+      <div><div class="brand-name">RxFlow</div><div class="brand-sub">Sign in to continue</div></div>
+    </div>
+    <form id="loginForm">
+      <div class="field"><label>Email</label><input id="loginEmail" type="email" placeholder="admin@rxflow.in" required></div>
+      <div class="field"><label>Password</label><input id="loginPassword" type="password" placeholder="password123" required></div>
+      <div class="login-error" id="loginError"></div>
+      <button class="btn primary" type="submit" style="width:100%;margin-top:4px;">Sign In</button>
+    </form>
+    <div style="margin-top:16px;font-size:12px;color:var(--muted);text-align:center;">
+      Demo: admin@rxflow.in Â· pharmacist@rxflow.in Â· customer@rxflow.in<br>Password: password123
+    </div>
+  </div>
+</div>
+
+<div id="appShell">
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">Rx</div>
+    <div>
+      <div class="brand-name">RxFlow</div>
+      <div class="brand-sub">Cloud-native pharmacy management</div>
+    </div>
+  </div>
+  <div class="role-tabs" id="roleTabs">
+    <button class="tab active" data-role="admin" onclick="switchRole('admin')">Admin</button>
+    <button class="tab" data-role="pharmacist" onclick="switchRole('pharmacist')">Pharmacist</button>
+    <button class="tab" data-role="customer" onclick="switchRole('customer')">Customer</button>
+  </div>
+  <div class="session">
+    <div>
+      <div class="session-name" id="sessionName" style="text-align:right;">S. Reddy</div>
+      <div class="session-role" id="sessionRole" style="text-align:right;">Admin</div>
+    </div>
+    <div class="avatar" id="sessionAvatar">SR</div>
+    <button class="btn small" onclick="logout()" style="margin-left:6px;">Logout</button>
+  </div>
+</div>
+
+<div class="shell">
+  <!-- ===== SIDEBARS ===== -->
+  <div class="sidebar" id="sidebar-admin">
+    <div class="sidebar-label">Admin console</div>
+    <button class="nav-item active" data-panel="admin-overview" onclick="switchModule('admin','admin-overview',this)"><span class="dot"></span>Overview</button>
+    <button class="nav-item" data-panel="admin-medicines" onclick="switchModule('admin','admin-medicines',this)"><span class="dot"></span>Medicine Management</button>
+    <button class="nav-item" data-panel="admin-inventory" onclick="switchModule('admin','admin-inventory',this)"><span class="dot"></span>Inventory Management</button>
+    <button class="nav-item" data-panel="admin-suppliers" onclick="switchModule('admin','admin-suppliers',this)"><span class="dot"></span>Supplier Management</button>
+    <button class="nav-item" data-panel="admin-sales" onclick="switchModule('admin','admin-sales',this)"><span class="dot"></span>Sales Dashboard</button>
+    <button class="nav-item" data-panel="admin-users" onclick="switchModule('admin','admin-users',this)"><span class="dot"></span>User Management</button>
+  </div>
+
+  <div class="sidebar" id="sidebar-pharmacist" style="display:none;">
+    <div class="sidebar-label">Pharmacist desk</div>
+    <button class="nav-item active" data-panel="pharm-overview" onclick="switchModule('pharmacist','pharm-overview',this)"><span class="dot"></span>Overview</button>
+    <button class="nav-item" data-panel="pharm-prescriptions" onclick="switchModule('pharmacist','pharm-prescriptions',this)"><span class="dot"></span>Prescription Processing</button>
+    <button class="nav-item" data-panel="pharm-billing" onclick="switchModule('pharmacist','pharm-billing',this)"><span class="dot"></span>Billing</button>
+    <button class="nav-item" data-panel="pharm-search" onclick="switchModule('pharmacist','pharm-search',this)"><span class="dot"></span>Medicine Search</button>
+    <button class="nav-item" data-panel="pharm-stock" onclick="switchModule('pharmacist','pharm-stock',this)"><span class="dot"></span>Stock Updates</button>
+  </div>
+
+  <div class="sidebar" id="sidebar-customer" style="display:none;">
+    <div class="sidebar-label">My account</div>
+    <button class="nav-item active" data-panel="cust-overview" onclick="switchModule('customer','cust-overview',this)"><span class="dot"></span>Overview</button>
+    <button class="nav-item" data-panel="cust-availability" onclick="switchModule('customer','cust-availability',this)"><span class="dot"></span>Medicine Availability</button>
+    <button class="nav-item" data-panel="cust-orders" onclick="switchModule('customer','cust-orders',this)"><span class="dot"></span>Order History</button>
+    <button class="nav-item" data-panel="cust-upload" onclick="switchModule('customer','cust-upload',this)"><span class="dot"></span>Prescription Upload</button>
+  </div>
+
+  <!-- ===== MAIN: ADMIN ===== -->
+  <div class="main" id="main-admin">
+
+    <div class="module-panel active" id="admin-overview">
+      <div class="page-head"><div><h2>Overview</h2><p>Snapshot of stock, suppliers and revenue across the pharmacy.</p></div></div>
+      <div id="adminAlertBanner"></div>
+      <div class="ticket-row" id="adminStats"></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><h3>Revenue trend â€” last 6 months</h3></div>
+          <canvas id="chartAdminRevenue" height="180"></canvas>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Stock by category</h3></div>
+          <canvas id="chartAdminCategory" height="180"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="admin-medicines">
+      <div class="page-head">
+        <div><h2>Medicine Management</h2><p>Master catalog of every medicine carried in stock.</p></div>
+        <button class="btn primary" onclick="openModal('modalMedicine')">+ Add Medicine</button>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="search-bar"><input id="medSearch" placeholder="Search by name or categoryâ€¦" oninput="renderMedicines()"></div>
+          <span class="mono" style="font-size:12px;color:var(--muted)" id="medCount"></span>
+        </div>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Category</th><th>Batch</th><th>Expiry</th><th>Price</th><th>Stock</th><th>Status</th><th>Supplier</th><th></th></tr></thead>
+          <tbody id="medicinesTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="admin-inventory">
+      <div class="page-head"><div><h2>Inventory Management</h2><p>Live stock health with automatic reorder flags.</p></div></div>
+      <div id="invAlertBanner"></div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Batch</th><th>Stock level</th><th>Reorder point</th><th>Status</th><th>Suggested reorder</th></tr></thead>
+          <tbody id="inventoryTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="admin-suppliers">
+      <div class="page-head">
+        <div><h2>Supplier Management</h2><p>Vendors supplying stock to the pharmacy.</p></div>
+        <button class="btn primary" onclick="openModal('modalSupplier')">+ Add Supplier</button>
+      </div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Supplier</th><th>Contact</th><th>Email</th><th>Items supplied</th><th>Last order</th><th>Status</th><th></th></tr></thead>
+          <tbody id="suppliersTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="admin-sales">
+      <div class="page-head"><div><h2>Sales Dashboard</h2><p>Revenue performance and top-moving medicines.</p></div></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><h3>Monthly revenue (â‚¹ thousands)</h3></div>
+          <canvas id="chartSalesRevenue" height="200"></canvas>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Top-selling medicines</h3></div>
+          <canvas id="chartTopSellers" height="200"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent transactions</h3></div>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Invoice</th><th>Customer</th><th>Items</th><th>Amount</th><th>Date</th><th>Mode</th></tr></thead>
+          <tbody id="transactionsTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="admin-users">
+      <div class="page-head">
+        <div><h2>User Management</h2><p>Everyone with access to RxFlow, across all roles.</p></div>
+        <button class="btn primary" onclick="openModal('modalUser')">+ Add User</button>
+      </div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Status</th><th></th></tr></thead>
+          <tbody id="usersTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN: PHARMACIST ===== -->
+  <div class="main" id="main-pharmacist" style="display:none;">
+
+    <div class="module-panel active" id="pharm-overview">
+      <div class="page-head"><div><h2>Overview</h2><p>Today's queue at a glance.</p></div></div>
+      <div class="ticket-row" id="pharmStats"></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Prescriptions awaiting action</h3></div>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Rx ID</th><th>Customer</th><th>Items</th><th>Status</th></tr></thead>
+          <tbody id="pharmOverviewTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="pharm-prescriptions">
+      <div class="page-head"><div><h2>Prescription Processing</h2><p>Verify and dispense incoming prescriptions.</p></div></div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Rx ID</th><th>Customer</th><th>Doctor</th><th>Date</th><th>Items</th><th>Status</th><th></th></tr></thead>
+          <tbody id="prescriptionsTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="pharm-billing">
+      <div class="page-head"><div><h2>Billing</h2><p>Build a bill and generate the invoice.</p></div></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Add medicines</h3>
+            <div class="search-bar"><input id="billSearch" placeholder="Search medicineâ€¦" oninput="renderBillSearch()"></div>
+          </div>
+          <div id="billSearchResults" style="max-height:320px; overflow-y:auto;"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Current bill</h3></div>
+          <div id="cartLines"><div class="empty" style="padding:24px 0;">No items added yet.</div></div>
+          <div class="invoice" id="invoiceBox" style="margin-top:14px; display:none;"></div>
+          <div class="btn-row" style="margin-top:14px;">
+            <button class="btn accent" onclick="generateBill()">Generate Bill</button>
+            <button class="btn" onclick="clearCart()">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="pharm-search">
+      <div class="page-head"><div><h2>Medicine Search</h2><p>Look up stock, price and batch instantly.</p></div></div>
+      <div class="panel">
+        <div class="search-bar" style="margin-bottom:14px;"><input id="pharmMedSearch" placeholder="Search by name or categoryâ€¦" oninput="renderPharmSearch()"></div>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Category</th><th>Batch</th><th>Price</th><th>Stock</th><th>Status</th></tr></thead>
+          <tbody id="pharmSearchTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="pharm-stock">
+      <div class="page-head"><div><h2>Stock Updates</h2><p>Adjust stock after a delivery, return, or dispense correction.</p></div></div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Medicine</th><th>Current stock</th><th>Adjustment</th><th></th></tr></thead>
+          <tbody id="stockUpdateTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MAIN: CUSTOMER ===== -->
+  <div class="main" id="main-customer" style="display:none;">
+
+    <div class="module-panel active" id="cust-overview">
+      <div class="page-head"><div><h2>Welcome back, Priya</h2><p>Here's what's happening with your account.</p></div></div>
+      <div class="ticket-row" id="custStats"></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent orders</h3></div>
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody id="custOverviewOrders"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="cust-availability">
+      <div class="page-head"><div><h2>Medicine Availability Check</h2><p>Search before you visit â€” see what's in stock right now.</p></div></div>
+      <div class="search-bar" style="margin-bottom:16px;"><input id="custSearch" placeholder="Search for a medicineâ€¦" oninput="renderAvailability()"></div>
+      <div class="availability-grid" id="availabilityGrid"></div>
+    </div>
+
+    <div class="module-panel" id="cust-orders">
+      <div class="page-head"><div><h2>Order History</h2><p>Everything you've ordered, in one place.</p></div></div>
+      <div class="panel">
+        <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>Order ID</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody id="ordersTable"></tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-panel" id="cust-upload">
+      <div class="page-head"><div><h2>Prescription Upload</h2><p>Send your prescription ahead so it's ready when you arrive.</p></div></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><h3>Upload a new prescription</h3></div>
+          <div class="upload-box">
+            <strong>Drop your file here, or browse</strong>
+            JPG, PNG or PDF â€” up to 10MB
+            <div style="margin-top:14px;"><input type="file" id="rxFile"></div>
+          </div>
+          <div class="field" style="margin-top:14px;">
+            <label>Note for the pharmacist (optional)</label>
+            <textarea id="rxNote" rows="3" placeholder="e.g. Monthly refill for diabetes medication"></textarea>
+          </div>
+          <button class="btn accent" onclick="submitUpload()">Submit Prescription</button>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Your uploads</h3></div>
+          <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>ID</th><th>Date</th><th>Doctor</th><th>Status</th></tr></thead>
+            <tbody id="uploadsTable"></tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODALS ===== -->
+<div class="modal-backdrop" id="modalMedicine">
+  <div class="modal">
+    <h3>Add Medicine</h3>
+    <div class="sub">New entry will appear in the catalog and inventory immediately.</div>
+    <div class="field"><label>Medicine name</label><input id="m_name" placeholder="e.g. Paracetamol 500mg"></div>
+    <div class="field-row">
+      <div class="field"><label>Category</label><input id="m_category" placeholder="e.g. Analgesic"></div>
+      <div class="field"><label>Batch code</label><input id="m_batch" placeholder="e.g. PCM-2606A"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Price (â‚¹)</label><input id="m_price" type="number" placeholder="25"></div>
+      <div class="field"><label>Opening stock</label><input id="m_stock" type="number" placeholder="200"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>Reorder point</label><input id="m_reorder" type="number" placeholder="100"></div>
+      <div class="field"><label>Expiry date</label><input id="m_exp" type="date"></div>
+    </div>
+    <div class="field"><label>Supplier</label><select id="m_supplier"></select></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modalMedicine')">Cancel</button>
+      <button class="btn primary" onclick="addMedicine()">Add Medicine</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalSupplier">
+  <div class="modal">
+    <h3>Add Supplier</h3>
+    <div class="sub">New vendor will be available when adding medicines.</div>
+    <div class="field"><label>Supplier name</label><input id="s_name" placeholder="e.g. Apex Pharma Distributors"></div>
+    <div class="field"><label>Contact number</label><input id="s_contact" placeholder="+91 98xxxxxxx0"></div>
+    <div class="field"><label>Email</label><input id="s_email" placeholder="orders@supplier.com"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modalSupplier')">Cancel</button>
+      <button class="btn primary" onclick="addSupplier()">Add Supplier</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalUser">
+  <div class="modal">
+    <h3>Add User</h3>
+    <div class="sub">Grant access to the system with a specific role.</div>
+    <div class="field"><label>Full name</label><input id="u_name" placeholder="e.g. A. Sharma"></div>
+    <div class="field"><label>Role</label>
+      <select id="u_role"><option>Admin</option><option>Pharmacist</option><option>Customer</option></select>
+    </div>
+    <div class="field"><label>Email</label><input id="u_email" placeholder="name@rxflow.in"></div>
+    <div class="field"><label>Initial password</label><input id="u_password" type="password" value="password123"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal('modalUser')">Cancel</button>
+      <button class="btn primary" onclick="addUser()">Add User</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /appShell -->
+
+<script src="env-config.js"></script>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

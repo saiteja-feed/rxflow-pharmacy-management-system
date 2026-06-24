@@ -1,0 +1,51 @@
+version: "3.9"
+
+# Production Docker Compose — run on AWS EC2 t3.micro
+# Usage: docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ${DOCKERHUB_USERNAME}/rxflow-backend:${BACKEND_TAG:-latest}
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      JWT_SECRET: ${JWT_SECRET}
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  frontend:
+    image: ${DOCKERHUB_USERNAME}/rxflow-frontend:${FRONTEND_TAG:-latest}
+    restart: always
+    depends_on:
+      - backend
+    environment:
+      API_BASE_URL: /api
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  pgdata:
